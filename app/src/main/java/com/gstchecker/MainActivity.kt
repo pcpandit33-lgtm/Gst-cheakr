@@ -3,6 +3,10 @@ package com.gstchecker
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.Button
@@ -144,6 +148,42 @@ class MainActivity : Activity() {
                 }
                 if (items.length() == 0) content.addView(TextView(this).apply { text = "यह फ़ोल्डर खाली है।" })
             } catch (e: Exception) { message("फ़ोल्डर सूची पढ़ने में त्रुटि: " + e.message) }
+        }
+    }
+
+
+    private fun downloadFile(relative: String, name: String) {
+        val encoded = java.net.URLEncoder.encode(relative, "UTF-8")
+        val base = prefs.getString("base", "").orEmpty()
+        val token = prefs.getString("token", "").orEmpty()
+        message("फाइल डाउनलोड हो रही है: $name")
+        thread {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$base/api/download?root=$rootId&path=$encoded").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10000
+                    readTimeout = 30000
+                    setRequestProperty("Authorization", "Bearer $token")
+                }
+                if (conn.responseCode !in 200..299) throw Exception("HTTP " + conn.responseCode)
+                val dir = File(cacheDir, "share").apply { mkdirs() }
+                val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "download" }
+                val out = File(dir, safeName)
+                conn.inputStream.use { input -> out.outputStream().use { output -> input.copyTo(output) } }
+                val uri: Uri = FileProvider.getUriForFile(this, "$packageName.files", out)
+                runOnUiThread {
+                    val mime = contentResolver.getType(uri) ?: "*/*"
+                    val view = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    try { startActivity(view) }
+                    catch (_: Exception) { message("फाइल डाउनलोड हो गई: $name\\nइसे खोलने के लिए उपयुक्त ऐप नहीं मिला।") }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { message("डाउनलोड विफल: " + (e.message ?: "त्रुटि")) }
+            } finally { conn?.disconnect() }
         }
     }
 
