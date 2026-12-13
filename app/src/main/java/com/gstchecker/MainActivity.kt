@@ -4,79 +4,157 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
-import android.text.InputType
 import android.view.ViewGroup
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
-    private lateinit var web: WebView
     private val prefs by lazy { getSharedPreferences("cfg", Context.MODE_PRIVATE) }
+    private lateinit var content: LinearLayout
+    private var rootId = "0"
+    private var currentPath = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = ViewGroup.LayoutParams(-1, -1)
-        }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18,18,18,18) }
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        fun btn(label: String, action: () -> Unit) = Button(this).apply {
-            text = label
-            isAllCaps = false
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            setOnClickListener { action() }
-        }
-        bar.addView(btn("रिफ्रेश") { loadReport() })
-        bar.addView(btn("PC का पता") { askAddress() })
-        root.addView(bar)
-        web = WebView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
-            settings.javaScriptEnabled = true
-            settings.builtInZoomControls = true
-            settings.displayZoomControls = false
-            webViewClient = object : WebViewClient() {
-                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                    if (request.isForMainFrame) view.loadData(
-                        "<html><meta charset='utf-8'><body style='font-family:sans-serif;padding:16px'><h3>PC से जुड़ नहीं पाया</h3><p>PC पर GST चेकर सर्वर चालू करें और दोनों डिवाइस एक ही Wi-Fi पर रखें। फिर PC का सही पता डालें।</p></body></html>",
-                        "text/html; charset=utf-8", null
-                    )
-                }
-            }
-        }
-        root.addView(web)
-        setContentView(root)
-        if (prefs.getString("addr", "").isNullOrBlank()) askAddress() else loadReport()
+        bar.addView(Button(this).apply { text = "PC कनेक्शन"; setOnClickListener { askConnection() } },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(Button(this).apply { text = "रिफ्रेश"; setOnClickListener { loadRoots() } },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(bar)
+        page.addView(TextView(this).apply {
+            text = "पंडित जी — PC फाइल ब्राउज़र\nसुरक्षित मोड: केवल देखना"
+            textSize = 18f
+            setPadding(0,16,0,16)
+        })
+        val scroll = ScrollView(this)
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(content)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(page)
+        if (prefs.getString("base", "").isNullOrBlank()) askConnection() else loadRoots()
     }
 
-    private fun loadReport() {
-        val addr = prefs.getString("addr", "")?.trim().orEmpty()
-        if (addr.isEmpty()) { askAddress(); return }
-        web.loadUrl("http://$addr/report.html")
-    }
-
-    private fun askAddress() {
-        val input = EditText(this).apply {
-            hint = "जैसे 192.168.1.5:8080"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setText(prefs.getString("addr", ""))
+    private fun askConnection() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24,8,24,0) }
+        val address = EditText(this).apply {
+            hint = "https://आपका-PC.tailnet.ts.net"
+            setSingleLine()
+            setText(prefs.getString("base", ""))
         }
-        AlertDialog.Builder(this).setTitle("PC का पता")
-            .setView(input)
+        val token = EditText(this).apply {
+            hint = "PC Agent का access token"
+            setSingleLine()
+            setText(prefs.getString("token", ""))
+        }
+        box.addView(address); box.addView(token)
+        AlertDialog.Builder(this).setTitle("PC से सुरक्षित कनेक्शन")
+            .setMessage("Tailscale HTTPS पता और PC Agent token डालें।")
+            .setView(box)
             .setPositiveButton("सेव") { _, _ ->
-                val address = input.text.toString().trim().removePrefix("http://")
-                    .removePrefix("https://").trimEnd('/').removeSuffix("/report.html")
-                prefs.edit().putString("addr", address).apply()
-                loadReport()
+                val base = address.text.toString().trim().trimEnd('/')
+                val secret = token.text.toString().trim()
+                if (!base.startsWith("https://") || secret.length < 24) {
+                    message("HTTPS पता और कम-से-कम 24 अक्षर का token जरूरी है।")
+                } else {
+                    prefs.edit().putString("base", base).putString("token", secret).apply()
+                    loadRoots()
+                }
             }.setNegativeButton("रद्द", null).show()
     }
 
-    @Deprecated("Deprecated in Java")
+    private fun request(path: String, done: (String?, String?) -> Unit) {
+        val base = prefs.getString("base", "").orEmpty()
+        val token = prefs.getString("token", "").orEmpty()
+        thread {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(base + path).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10000
+                    readTimeout = 15000
+                    setRequestProperty("Authorization", "Bearer $token")
+                    setRequestProperty("Accept", "application/json")
+                }
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                val body = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                if (conn.responseCode !in 200..299) throw Exception("HTTP " + conn.responseCode + ": " + body)
+                runOnUiThread { done(body, null) }
+            } catch (e: Exception) {
+                runOnUiThread { done(null, e.message ?: "कनेक्शन विफल") }
+            } finally { conn?.disconnect() }
+        }
+    }
+
+    private fun loadRoots() {
+        content.removeAllViews()
+        content.addView(TextView(this).apply { text = "PC से जुड़ रहे हैं…" })
+        request("/api/roots") { body, error ->
+            content.removeAllViews()
+            if (error != null) { message("PC से कनेक्शन नहीं हुआ: $error"); return@request }
+            try {
+                val roots = JSONObject(body!!).getJSONArray("roots")
+                for (i in 0 until roots.length()) {
+                    val item = roots.getJSONObject(i)
+                    val id = item.getString("id")
+                    content.addView(Button(this).apply {
+                        text = "📁 " + item.getString("name")
+                        isAllCaps = false
+                        setOnClickListener { rootId = id; currentPath = ""; loadFolder() }
+                    }, ViewGroup.LayoutParams(-1, -2))
+                }
+            } catch (e: Exception) { message("PC का जवाब समझ नहीं आया: " + e.message) }
+        }
+    }
+
+    private fun loadFolder() {
+        val encoded = java.net.URLEncoder.encode(currentPath, "UTF-8")
+        request("/api/list?root=$rootId&path=$encoded") { body, error ->
+            content.removeAllViews()
+            if (error != null) { message("फ़ोल्डर नहीं खुला: $error"); return@request }
+            try {
+                if (currentPath.isNotEmpty()) content.addView(Button(this).apply {
+                    text = "⬅ पीछे"; setOnClickListener {
+                        currentPath = currentPath.substringBeforeLast('/', "")
+                        loadFolder()
+                    }
+                })
+                content.addView(TextView(this).apply { text = "स्थान: $currentPath"; textSize = 16f })
+                val items = JSONObject(body!!).getJSONArray("items")
+                for (i in 0 until items.length()) {
+                    val item = items.getJSONObject(i)
+                    val name = item.getString("name")
+                    val relative = item.getString("path")
+                    content.addView(Button(this).apply {
+                        text = (if (item.getBoolean("directory")) "📁 " else "📄 ") + name
+                        isAllCaps = false
+                        setOnClickListener {
+                            if (item.getBoolean("directory")) { currentPath = relative; loadFolder() }
+                            else message("फाइल देखी गई: $name\nफाइल डाउनलोड/खोलना अगले चरण में जोड़ा जाएगा।")
+                        }
+                    }, ViewGroup.LayoutParams(-1, -2))
+                }
+                if (items.length() == 0) content.addView(TextView(this).apply { text = "यह फ़ोल्डर खाली है।" })
+            } catch (e: Exception) { message("फ़ोल्डर सूची पढ़ने में त्रुटि: " + e.message) }
+        }
+    }
+
+    private fun message(text: String) {
+        AlertDialog.Builder(this).setMessage(text).setPositiveButton("ठीक", null).show()
+    }
+
     override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+        if (currentPath.isNotEmpty()) {
+            currentPath = currentPath.substringBeforeLast('/', "")
+            loadFolder()
+        } else super.onBackPressed()
     }
 }
