@@ -45,6 +45,8 @@ def finding(rule: str, severity: str, title: str, company: str, voucher: dict,
 
 
 def audit(data: dict) -> dict:
+    if not isinstance(data, dict):
+        raise ValueError("input must be a JSON object")
     company = str(data.get("company", "")).strip()
     vouchers = data.get("vouchers", [])
     if not isinstance(vouchers, list):
