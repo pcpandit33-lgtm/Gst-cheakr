@@ -97,8 +97,11 @@ class Handler(BaseHTTPRequestHandler):
                 root = self.server.roots[int(q.get("root", [""])[0])]
                 rel = unquote(q.get("path", [""])[0])
                 fmt = q.get("format", ["json"])[0]
-                target = (root / rel).resolve(strict=True)
-                if not inside(target, root) or not target.is_file() or target.is_symlink():
+                candidate = root / rel
+                if candidate.is_symlink():
+                    raise ValueError("symlink फ़ाइल अनुमति नहीं")
+                target = candidate.resolve(strict=True)
+                if not inside(target, root) or not target.is_file():
                     raise ValueError("अनुमति-प्राप्त फ़ाइल नहीं")
                 if target.stat().st_size > MAX_DOWNLOAD:
                     return self.reply(413, {"error": "ऑडिट फ़ाइल 25 MB से बड़ी है"})
@@ -117,8 +120,11 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 root = self.server.roots[int(q.get("root", [""])[0])]
                 rel = unquote(q.get("path", [""])[0])
-                target = (root / rel).resolve(strict=True)
-                if not inside(target, root) or not target.is_file() or target.is_symlink():
+                candidate = root / rel
+                if candidate.is_symlink():
+                    raise ValueError()
+                target = candidate.resolve(strict=True)
+                if not inside(target, root) or not target.is_file():
                     raise ValueError()
                 size = target.stat().st_size
                 if size > MAX_DOWNLOAD:
