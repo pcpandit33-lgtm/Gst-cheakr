@@ -11,6 +11,7 @@ import json
 import mimetypes
 import os
 import secrets
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
