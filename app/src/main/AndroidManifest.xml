@@ -4,7 +4,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/panditji_icon"
-        android:label="पंडित जी"
+        android:label="GST Checker"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">
