@@ -68,5 +68,15 @@ class AuditEngineTests(unittest.TestCase):
         self.assertEqual(report["finding_count"], 1)
         self.assertEqual(report["findings"][0]["rule_id"], "BANK_STATEMENT_ONLY")
 
+    def test_gstr3b_summary_totals_mismatch(self):
+        report = audit({"gstr3b_reconciliation": {
+            "period": "2026-11",
+            "books": {"outward_taxable_value": "100000", "cgst": "9000", "sgst": "9000"},
+            "filed": {"outward_taxable_value": "95000", "cgst": "8550", "sgst": "8550"}
+        }})
+        self.assertEqual(report["finding_count"], 1)
+        self.assertEqual(report["findings"][0]["rule_id"], "GSTR3B_SUMMARY_MISMATCH")
+        self.assertIn("outward_taxable_value", report["findings"][0]["evidence"]["differences"])
+
 if __name__ == "__main__":
     unittest.main()
