@@ -40,5 +40,24 @@ class AuditEngineTests(unittest.TestCase):
             audit([])
 
 
+    def test_gstr2b_flags_books_only_invoice(self):
+        report = audit({"gstr2b_reconciliation": {
+            "books": [{"supplier_gstin": "29ABCDE1234F1Z5", "invoice_number": "INV-1",
+                       "date": "20261201", "supplier_name": "Supplier"}],
+            "gstr2b": []
+        }})
+        self.assertEqual(report["finding_count"], 1)
+        self.assertEqual(report["findings"][0]["rule_id"], "BOOKS_ONLY_INVOICE")
+        self.assertIn("books_record", report["findings"][0]["evidence"])
+
+    def test_gstr2b_flags_amount_mismatch(self):
+        base = {"supplier_gstin": "29ABCDE1234F1Z5", "invoice_number": "INV-2"}
+        report = audit({"gstr2b_reconciliation": {
+            "books": [dict(base, taxable_value="1000", tax_total="180")],
+            "gstr2b": [dict(base, taxable_value="1100", tax_total="198")]
+        }})
+        self.assertEqual(report["finding_count"], 1)
+        self.assertEqual(report["findings"][0]["rule_id"], "GSTR2B_VALUE_MISMATCH")
+
 if __name__ == "__main__":
     unittest.main()
