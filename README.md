@@ -7,7 +7,7 @@ Android companion app and a read-only Windows PC agent for reviewing exported ac
 - Secure connection from the Android app to the PC agent over HTTPS (recommended: Tailscale Serve).
 - Browse only folders explicitly allowlisted when starting the PC agent.
 - Download/open files from those folders (maximum 25 MB per file).
-- Run an evidence-first audit on normalized JSON exports, including GSTR-2B vs purchase-register reconciliation, and basic Tally XML exports.
+- Run an evidence-first audit on normalized JSON exports, including GSTR-2B vs purchase-register and strict-reference bank reconciliation, and basic Tally XML exports.
 - Findings show the issue, voucher identity, possible impact, suggested correction and evidence.
 - The audit engine never edits Tally data, source files, vouchers or ledgers.
 
