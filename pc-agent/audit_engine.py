@@ -177,6 +177,36 @@ def audit(data: dict) -> dict:
                     ))
 
 
+
+    # GSTR-3B summary comparison: compare only totals explicitly present on both sides.
+    return_recon = data.get("gstr3b_reconciliation", {})
+    if return_recon:
+        if not isinstance(return_recon, dict):
+            raise ValueError("'gstr3b_reconciliation' must be an object")
+        books_totals = return_recon.get("books", {})
+        filed_totals = return_recon.get("filed", {})
+        if not isinstance(books_totals, dict) or not isinstance(filed_totals, dict):
+            raise ValueError("gstr3b_reconciliation books/filed must be objects")
+        differences = {}
+        for field in ("outward_taxable_value", "igst", "cgst", "sgst", "cess"):
+            book_value, filed_value = dec(books_totals.get(field)), dec(filed_totals.get(field))
+            if book_value is not None and filed_value is not None and abs(book_value - filed_value) > CENT:
+                differences[field] = {
+                    "books": str(book_value), "filed": str(filed_value),
+                    "difference": str(book_value - filed_value)
+                }
+        if differences:
+            findings.append(finding(
+                "GSTR3B_SUMMARY_MISMATCH", "high", "Books और filed GSTR-3B summary में अंतर",
+                company, {"voucher_type": "GSTR-3B", "voucher_number": return_recon.get("period", ""),
+                          "date": return_recon.get("period", ""), "party_ledger": "Output GST summary"},
+                "दिए गए books totals और filed GSTR-3B totals में एक या अधिक tax heads का अंतर है।",
+                "GST liability और return reporting में अंतर या गलत period mapping हो सकती है।",
+                "GSTR-1, sales register, credit/debit notes और filed GSTR-3B की उसी period की summary मिलाकर जाँचें।",
+                {"source": "gstr3b_reconciliation", "period": return_recon.get("period"),
+                 "differences": differences, "books_totals": books_totals, "filed_totals": filed_totals}
+            ))
+
     # Bank reconciliation uses exact bank reference + amount + direction only.
     bank_recon = data.get("bank_reconciliation", {})
     if bank_recon:
