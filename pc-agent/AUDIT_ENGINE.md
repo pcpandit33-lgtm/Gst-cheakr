@@ -94,11 +94,37 @@ Use a normalized bank statement and matching bank ledger export. Matching is del
 }
 ```
 
+## Optional GSTR-3B summary comparison
+
+Compare books totals with the filed GSTR-3B summary for the same tax period. Only fields present on both sides are compared. This is a summary-level difference check, not a complete return validation.
+
+```json
+{
+  "gstr3b_reconciliation": {
+    "period": "2026-11",
+    "books": {
+      "outward_taxable_value": "100000.00",
+      "igst": "0.00",
+      "cgst": "9000.00",
+      "sgst": "9000.00",
+      "cess": "0.00"
+    },
+    "filed": {
+      "outward_taxable_value": "95000.00",
+      "igst": "0.00",
+      "cgst": "8550.00",
+      "sgst": "8550.00",
+      "cess": "0.00"
+    }
+  }
+}
+```
+
 ## Tally XML extraction (basic)
 ```sh
 python audit_engine.py tally-export.xml --format tally-xml --output extracted-report.json
 ```
-The basic XML extractor currently reads voucher identity and ledger lines only. It does not infer tax values from every Tally XML dialect. GSTR-2B vs purchase-register reconciliation is available only through the normalized JSON structure above. GSTR-3B reconciliation is not implemented yet. Bank reconciliation is available only through the strict normalized JSON schema above; narration-based or fuzzy matching is not performed.
+The basic XML extractor currently reads voucher identity and ledger lines only. It does not infer tax values from every Tally XML dialect. GSTR-2B vs purchase-register reconciliation is available only through the normalized JSON structure above. GSTR-3B is checked at summary-total level only; late fees, interest, ITC eligibility and complete table-wise validation are not implemented yet. Bank reconciliation is available only through the strict normalized JSON schema above; narration-based or fuzzy matching is not performed.
 
 ## Important limitations
 This is an initial, testable audit-engine foundation—not a completed Android product. Validate with copies/sample exports before using business data. GSTIN format validation is not a live GST Portal check.
