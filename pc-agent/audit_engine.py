@@ -176,6 +176,67 @@ def audit(data: dict) -> dict:
                          "differences": differences, "books_record": b, "gstr2b_record": p}
                     ))
 
+
+    # Bank reconciliation uses exact bank reference + amount + direction only.
+    bank_recon = data.get("bank_reconciliation", {})
+    if bank_recon:
+        if not isinstance(bank_recon, dict):
+            raise ValueError("'bank_reconciliation' must be an object")
+        book_rows = bank_recon.get("books", [])
+        statement_rows = bank_recon.get("statement", [])
+        if not isinstance(book_rows, list) or not isinstance(statement_rows, list):
+            raise ValueError("bank_reconciliation books/statement must be lists")
+
+        def bank_key(row):
+            if not isinstance(row, dict):
+                return None
+            ref = str(row.get("reference", "")).strip().casefold()
+            amount = dec(row.get("amount"))
+            direction = str(row.get("direction", "")).strip().casefold()
+            if not ref or amount is None or direction not in ("debit", "credit"):
+                return None
+            return (ref, str(abs(amount)), direction)
+
+        book_map: dict[tuple, list[dict]] = defaultdict(list)
+        statement_map: dict[tuple, list[dict]] = defaultdict(list)
+        for row in book_rows:
+            key = bank_key(row)
+            if key:
+                book_map[key].append(row)
+        for row in statement_rows:
+            key = bank_key(row)
+            if key:
+                statement_map[key].append(row)
+
+        for key in set(book_map) | set(statement_map):
+            b_rows, s_rows = book_map.get(key, []), statement_map.get(key, [])
+            if len(b_rows) > 1 or len(s_rows) > 1:
+                continue
+            if b_rows and not s_rows:
+                row = b_rows[0]
+                findings.append(finding(
+                    "BANK_BOOKS_ONLY", "medium", "Books में bank entry है, statement में matching entry नहीं मिली",
+                    company, {"voucher_type": row.get("voucher_type", "Bank"), "voucher_number": row.get("voucher_number", ""),
+                              "date": row.get("date", ""), "party_ledger": row.get("ledger", "")},
+                    "Books में reference और amount वाली bank entry है, लेकिन दिए statement में exact matching reference नहीं मिला।",
+                    "Uncleared cheque, timing difference, गलत reference या गलत entry हो सकती है।",
+                    "Bank statement की date range और reference जाँचें; बिना पुष्टि entry delete या alter न करें।",
+                    {"source": "bank_reconciliation", "match_key": {"reference": key[0], "amount": key[1], "direction": key[2]},
+                     "books_record": row, "statement_record": None}
+                ))
+            elif s_rows and not b_rows:
+                row = s_rows[0]
+                findings.append(finding(
+                    "BANK_STATEMENT_ONLY", "medium", "Bank statement में entry है, books में matching entry नहीं मिली",
+                    company, {"voucher_type": "Bank", "voucher_number": "", "date": row.get("date", ""),
+                              "party_ledger": row.get("description", "")},
+                    "दिए bank statement में reference और amount वाली entry है, लेकिन books में exact matching reference नहीं मिला।",
+                    "Bank charges, interest, receipt/payment या unrecorded transaction हो सकता है।",
+                    "Statement narration और supporting document देखकर सही ledger/voucher तय करें।",
+                    {"source": "bank_reconciliation", "match_key": {"reference": key[0], "amount": key[1], "direction": key[2]},
+                     "books_record": None, "statement_record": row}
+                ))
+
     for key, entries in groups.items():
         if len(entries) > 1:
             for v in entries:
