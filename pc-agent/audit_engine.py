@@ -307,16 +307,20 @@ def parse_tally_xml(path: str) -> dict:
         def get(tag: str) -> str:
             return (node.findtext(tag) or "").strip()
         entries = []
-        for line in node.findall(".//ALLLEDGERENTRIES.LIST"):
+        for line in node.iter():
+            if line.tag.upper() not in ("ALLLEDGERENTRIES.LIST", "LEDGERENTRIES.LIST"):
+                continue
             entries.append({
                 "ledger": (line.findtext("LEDGERNAME") or "").strip(),
                 "amount": (line.findtext("AMOUNT") or "").strip()
             })
+        voucher_type = get("VOUCHERTYPENAME") or node.attrib.get("VCHTYPE", "")
         vouchers.append({
-            "voucher_type": get("VOUCHERTYPENAME"),
-            "voucher_number": get("VOUCHERNUMBER"),
+            "voucher_type": voucher_type,
+            "voucher_number": get("VOUCHERNUMBER") or get("REFERENCE"),
             "date": get("DATE"),
             "party_ledger": get("PARTYLEDGERNAME"),
+            "party_gstin": get("PARTYGSTIN") or get("GSTIN"),
             "ledger_entries": entries
         })
     return {"company": company, "vouchers": vouchers}
