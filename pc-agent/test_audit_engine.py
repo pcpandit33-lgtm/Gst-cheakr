@@ -1,5 +1,5 @@
 import unittest
-from audit_engine import audit
+from audit_engine import audit, parse_tally_xml
 
 
 class AuditEngineTests(unittest.TestCase):
@@ -77,6 +77,26 @@ class AuditEngineTests(unittest.TestCase):
         self.assertEqual(report["finding_count"], 1)
         self.assertEqual(report["findings"][0]["rule_id"], "GSTR3B_SUMMARY_MISMATCH")
         self.assertIn("outward_taxable_value", report["findings"][0]["evidence"]["differences"])
+
+    def test_tally_xml_extracts_voucher_identity_and_both_ledger_entry_tags(self):
+        import tempfile
+        from pathlib import Path
+
+        xml = """<ENVELOPE><SVCURRENTCOMPANY>Demo Co</SVCURRENTCOMPANY>
+        <TALLYMESSAGE><VOUCHER VCHTYPE="Sales">
+          <DATE>20261201</DATE><VOUCHERNUMBER>S-9</VOUCHERNUMBER>
+          <PARTYLEDGERNAME>ABC Traders</PARTYLEDGERNAME><PARTYGSTIN>08ABCDE1234F1Z5</PARTYGSTIN>
+          <ALLLEDGERENTRIES.LIST><LEDGERNAME>Output CGST</LEDGERNAME><AMOUNT>-90</AMOUNT></ALLLEDGERENTRIES.LIST>
+          <LEDGERENTRIES.LIST><LEDGERNAME>Sales</LEDGERNAME><AMOUNT>-1000</AMOUNT></LEDGERENTRIES.LIST>
+        </VOUCHER></TALLYMESSAGE></ENVELOPE>"""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "tally.xml"
+            path.write_text(xml, encoding="utf-8")
+            data = parse_tally_xml(str(path))
+        self.assertEqual(data["company"], "Demo Co")
+        self.assertEqual(data["vouchers"][0]["voucher_type"], "Sales")
+        self.assertEqual(data["vouchers"][0]["party_gstin"], "08ABCDE1234F1Z5")
+        self.assertEqual(len(data["vouchers"][0]["ledger_entries"]), 2)
 
 if __name__ == "__main__":
     unittest.main()
