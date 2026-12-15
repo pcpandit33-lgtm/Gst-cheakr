@@ -173,9 +173,9 @@ class MainActivity : Activity() {
                 val report = JSONObject(body!!)
                 val summary = report.optJSONObject("summary") ?: JSONObject()
                 val count = report.optInt("finding_count", 0)
-                val intro = "GST ऑडिट रिपोर्ट\nकंपनी: \${report.optString("company", "उपलब्ध नहीं")}\n" +
-                    "जाँचे गए Voucher: \${report.optInt("voucher_count", 0)}\n" +
-                    "कुल Findings: $count\nHigh: \${summary.optInt("high")} | Medium: \${summary.optInt("medium")}\n\n" +
+                val intro = "GST ऑडिट रिपोर्ट\nकंपनी: ${report.optString("company", "उपलब्ध नहीं")}\n" +
+                    "जाँचे गए Voucher: ${report.optInt("voucher_count", 0)}\n" +
+                    "कुल Findings: $count\nHigh: ${summary.optInt("high")} | Medium: ${summary.optInt("medium")}\n\n" +
                     "यह रिपोर्ट केवल जाँच है। कोई Voucher या Ledger बदला नहीं गया।"
                 content.addView(TextView(this).apply { text = intro; textSize = 16f; setPadding(0,12,0,12) })
                 val findings = report.optJSONArray("findings")
@@ -186,8 +186,8 @@ class MainActivity : Activity() {
                 } else {
                     for (i in 0 until findings.length()) {
                         val item = findings.getJSONObject(i)
-                        val label = "\${item.optString("severity").uppercase()} · \${item.optString("title")}\n" +
-                            "\${item.optString("voucher_type")} / \${item.optString("voucher_number")} · \${item.optString("date")}"
+                        val label = "${item.optString("severity").uppercase()} · ${item.optString("title")}\n" +
+                            "${item.optString("voucher_type")} / ${item.optString("voucher_number")} · ${item.optString("date")}"
                         content.addView(Button(this).apply {
                             text = label
                             isAllCaps = false
@@ -201,18 +201,18 @@ class MainActivity : Activity() {
                     content.addView(TextView(this).apply { text = "\nसीमाएँ:\n$notes"; textSize = 13f })
                 }
             } catch (e: Exception) {
-                message("ऑडिट रिपोर्ट पढ़ने में त्रुटि: \${e.message}")
+                message("ऑडिट रिपोर्ट पढ़ने में त्रुटि: ${e.message}")
             }
         }
     }
 
     private fun showFinding(item: JSONObject) {
         val evidence = item.optJSONObject("evidence")?.toString(2) ?: "उपलब्ध नहीं"
-        val detail = "क्या गड़बड़ है:\n\${item.optString("what_is_wrong")}\n\n" +
-            "कहाँ:\nकंपनी: \${item.optString("company")}\nVoucher: \${item.optString("voucher_type")} / \${item.optString("voucher_number")}\n" +
-            "तारीख: \${item.optString("date")}\nParty/Ledger: \${item.optString("party_ledger")}\n\n" +
-            "संभावित असर:\n\${item.optString("possible_impact")}\n\n" +
-            "सुधार का सुझाव:\n\${item.optString("suggested_correction")}\n\n" +
+        val detail = "क्या गड़बड़ है:\n${item.optString("what_is_wrong")}\n\n" +
+            "कहाँ:\nकंपनी: ${item.optString("company")}\nVoucher: ${item.optString("voucher_type")} / ${item.optString("voucher_number")}\n" +
+            "तारीख: ${item.optString("date")}\nParty/Ledger: ${item.optString("party_ledger")}\n\n" +
+            "संभावित असर:\n${item.optString("possible_impact")}\n\n" +
+            "सुधार का सुझाव:\n${item.optString("suggested_correction")}\n\n" +
             "सबूत:\n$evidence\n\nकोई बदलाव अपने-आप नहीं किया गया।"
         val view = TextView(this).apply { text = detail; setPadding(36, 20, 36, 20); textSize = 14f }
         val scroll = ScrollView(this).apply { addView(view) }
