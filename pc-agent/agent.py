@@ -15,6 +15,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+import audit_engine
+
 MAX_DOWNLOAD = 25 * 1024 * 1024
 BLOCKED_NAMES = {"windows", "system32", "syswow64", "program files", "program files (x86)", "$recycle.bin", "system volume information"}
 
@@ -87,6 +89,27 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, {"items": items, "read_only": True})
             except (ValueError, IndexError, OSError):
                 return self.reply(400, {"error": "यह फ़ोल्डर अनुमति-प्राप्त सूची में नहीं है"})
+        if parsed.path == "/api/audit":
+            from urllib.parse import parse_qs
+            q = parse_qs(parsed.query)
+            try:
+                root = self.server.roots[int(q.get("root", [""])[0])]
+                rel = unquote(q.get("path", [""])[0])
+                fmt = q.get("format", ["json"])[0]
+                target = (root / rel).resolve(strict=True)
+                if not inside(target, root) or not target.is_file() or target.is_symlink():
+                    raise ValueError("अनुमति-प्राप्त फ़ाइल नहीं")
+                if target.stat().st_size > MAX_DOWNLOAD:
+                    return self.reply(413, {"error": "ऑडिट फ़ाइल 25 MB से बड़ी है"})
+                if fmt == "json" and target.suffix.lower() == ".json":
+                    data = json.loads(target.read_text(encoding="utf-8-sig"))
+                elif fmt == "tally-xml" and target.suffix.lower() in (".xml", ".txt"):
+                    data = audit_engine.parse_tally_xml(str(target))
+                else:
+                    return self.reply(415, {"error": "JSON या Tally XML export चुनें"})
+                return self.reply(200, audit_engine.audit(data))
+            except (ValueError, IndexError, OSError, json.JSONDecodeError, ET.ParseError) as exc:
+                return self.reply(400, {"error": "ऑडिट नहीं हो सका: " + str(exc)})
         if parsed.path == "/api/download":
             from urllib.parse import parse_qs
             q = parse_qs(parsed.query)
