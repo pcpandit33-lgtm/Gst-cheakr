@@ -67,11 +67,38 @@ Add this sibling object beside `company` and `vouchers`. Provide normalized reco
 
 The matching key is supplier GSTIN + invoice number. Ambiguous duplicate keys are deliberately skipped rather than guessed. Missing/incorrect period, credit notes, amendments and supplier master mismatches still require human review.
 
+## Optional bank statement reconciliation input
+
+Use a normalized bank statement and matching bank ledger export. Matching is deliberately strict: reference, amount and direction must all match. Rows without a reference or with ambiguous duplicates are not auto-matched.
+
+```json
+{
+  "bank_reconciliation": {
+    "books": [{
+      "reference": "NEFT123",
+      "amount": "5000.00",
+      "direction": "credit",
+      "date": "20261201",
+      "voucher_type": "Receipt",
+      "voucher_number": "R-14",
+      "ledger": "ABC Traders"
+    }],
+    "statement": [{
+      "reference": "NEFT123",
+      "amount": "5000.00",
+      "direction": "credit",
+      "date": "20261201",
+      "description": "Customer receipt"
+    }]
+  }
+}
+```
+
 ## Tally XML extraction (basic)
 ```sh
 python audit_engine.py tally-export.xml --format tally-xml --output extracted-report.json
 ```
-The basic XML extractor currently reads voucher identity and ledger lines only. It does not infer tax values from every Tally XML dialect. GSTR-2B vs purchase-register reconciliation is available only through the normalized JSON structure above. GSTR-3B and bank-statement reconciliation are not implemented yet.
+The basic XML extractor currently reads voucher identity and ledger lines only. It does not infer tax values from every Tally XML dialect. GSTR-2B vs purchase-register reconciliation is available only through the normalized JSON structure above. GSTR-3B reconciliation is not implemented yet. Bank reconciliation is available only through the strict normalized JSON schema above; narration-based or fuzzy matching is not performed.
 
 ## Important limitations
 This is an initial, testable audit-engine foundation—not a completed Android product. Validate with copies/sample exports before using business data. GSTIN format validation is not a live GST Portal check.
