@@ -26,5 +26,19 @@ class AuditEngineTests(unittest.TestCase):
         self.assertEqual(report["finding_count"], 0)
 
 
+    def test_invalid_gstin_is_reported_with_source_value(self):
+        report = audit({"vouchers": [{
+            "voucher_type": "Sales", "voucher_number": "S-2", "date": "20261202",
+            "party_gstin": "NOT-A-GSTIN"
+        }]})
+        self.assertEqual(report["finding_count"], 1)
+        self.assertEqual(report["findings"][0]["rule_id"], "GSTIN_FORMAT")
+        self.assertEqual(report["findings"][0]["evidence"]["value"], "NOT-A-GSTIN")
+
+    def test_non_object_input_is_rejected(self):
+        with self.assertRaises(ValueError):
+            audit([])
+
+
 if __name__ == "__main__":
     unittest.main()
