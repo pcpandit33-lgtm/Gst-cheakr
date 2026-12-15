@@ -35,7 +35,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(bar)
         page.addView(TextView(this).apply {
-            text = "पंडित जी — PC फाइल ब्राउज़र\nसुरक्षित मोड: केवल देखना"
+            text = "GST Checker — PC फाइल ब्राउज़र\nसुरक्षित मोड: केवल देखना"
             textSize = 18f
             setPadding(0,16,0,16)
         })
