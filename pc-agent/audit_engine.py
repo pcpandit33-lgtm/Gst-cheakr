@@ -100,6 +100,82 @@ def audit(data: dict) -> dict:
                     }, "voucher_index": index}
                 ))
 
+
+    # GSTR-2B vs purchase register: match only on supplied supplier GSTIN + invoice number.
+    recon = data.get("gstr2b_reconciliation", {})
+    if recon:
+        if not isinstance(recon, dict):
+            raise ValueError("'gstr2b_reconciliation' must be an object")
+        books = recon.get("books", [])
+        portal = recon.get("gstr2b", [])
+        if not isinstance(books, list) or not isinstance(portal, list):
+            raise ValueError("GSTR-2B reconciliation books/gstr2b must be lists")
+
+        def invoice_key(row):
+            if not isinstance(row, dict):
+                return None
+            gstin = str(row.get("supplier_gstin", "")).strip().upper()
+            inv = str(row.get("invoice_number", "")).strip().casefold()
+            return (gstin, inv) if gstin and inv else None
+
+        books_map: dict[tuple, list[dict]] = defaultdict(list)
+        portal_map: dict[tuple, list[dict]] = defaultdict(list)
+        for row in books:
+            key = invoice_key(row)
+            if key:
+                books_map[key].append(row)
+        for row in portal:
+            key = invoice_key(row)
+            if key:
+                portal_map[key].append(row)
+
+        for key in set(books_map) | set(portal_map):
+            b_rows, p_rows = books_map.get(key, []), portal_map.get(key, [])
+            if len(b_rows) > 1 or len(p_rows) > 1:
+                continue  # Ambiguous duplicate keys are not auto-matched.
+            if b_rows and not p_rows:
+                row = b_rows[0]
+                findings.append(finding(
+                    "BOOKS_ONLY_INVOICE", "high", "Purchase register में invoice है, GSTR-2B में नहीं मिला",
+                    company, {"voucher_type": "Purchase", "voucher_number": row.get("invoice_number", ""),
+                              "date": row.get("date", ""), "party_ledger": row.get("supplier_name", "")},
+                    "दिए गए purchase register में supplier invoice मौजूद है, लेकिन दिए गए GSTR-2B data में matching GSTIN और invoice number नहीं मिला।",
+                    "इस invoice का ITC अभी उपलब्ध/मिलान योग्य न हो सकता है; कारण supplier filing या data mismatch हो सकता है।",
+                    "Supplier GSTIN, invoice number और period जाँचें; supplier से filing/correction की पुष्टि करें।",
+                    {"source": "gstr2b_reconciliation", "match_key": {"supplier_gstin": key[0], "invoice_number": key[1]},
+                     "books_record": row, "gstr2b_record": None}
+                ))
+            elif p_rows and not b_rows:
+                row = p_rows[0]
+                findings.append(finding(
+                    "GSTR2B_ONLY_INVOICE", "medium", "GSTR-2B में invoice है, purchase register में नहीं मिला",
+                    company, {"voucher_type": "Purchase", "voucher_number": row.get("invoice_number", ""),
+                              "date": row.get("date", ""), "party_ledger": row.get("supplier_name", "")},
+                    "दिए गए GSTR-2B data में invoice मौजूद है, लेकिन purchase register में matching GSTIN और invoice number नहीं मिला।",
+                    "Books में purchase छूट सकता है या invoice गलत period/ledger में दर्ज हो सकता है।",
+                    "मूल invoice और accounting period जाँचें; वास्तविक purchase होने पर ही सही books entry करें।",
+                    {"source": "gstr2b_reconciliation", "match_key": {"supplier_gstin": key[0], "invoice_number": key[1]},
+                     "books_record": None, "gstr2b_record": row}
+                ))
+            else:
+                b, p = b_rows[0], p_rows[0]
+                differences = {}
+                for field in ("taxable_value", "tax_total"):
+                    bv, pv = dec(b.get(field)), dec(p.get(field))
+                    if bv is not None and pv is not None and abs(bv - pv) > CENT:
+                        differences[field] = {"books": str(bv), "gstr2b": str(pv), "difference": str(bv - pv)}
+                if differences:
+                    findings.append(finding(
+                        "GSTR2B_VALUE_MISMATCH", "high", "Purchase register और GSTR-2B रकम में अंतर",
+                        company, {"voucher_type": "Purchase", "voucher_number": b.get("invoice_number", ""),
+                                  "date": b.get("date", ""), "party_ledger": b.get("supplier_name", "")},
+                        "Matching supplier GSTIN और invoice number पर taxable value/tax total अलग है।",
+                        "ITC reconciliation और GST return figures में अंतर आ सकता है।",
+                        "मूल tax invoice, credit/debit note और सही return period देखकर दोनों records मिलाएँ।",
+                        {"source": "gstr2b_reconciliation", "match_key": {"supplier_gstin": key[0], "invoice_number": key[1]},
+                         "differences": differences, "books_record": b, "gstr2b_record": p}
+                    ))
+
     for key, entries in groups.items():
         if len(entries) > 1:
             for v in entries:
@@ -125,7 +201,7 @@ def audit(data: dict) -> dict:
         "limitations": [
             "यह जाँच केवल उपलब्ध export fields पर आधारित है।",
             "GSTIN की वैधता का live GST Portal verification नहीं किया जाता।",
-            "GSTR-2B/3B या bank statement से मिलान तभी होगा जब संबंधित data भी दिया जाए।",
+            "GSTR-3B या bank statement का मिलान इस संस्करण में उपलब्ध नहीं है।",
             "कोई voucher या ledger अपने-आप बदला नहीं जाता।"
         ]
     }
