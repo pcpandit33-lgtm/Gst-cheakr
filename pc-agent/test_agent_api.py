@@ -70,5 +70,13 @@ class AgentApiTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 405)
 
 
+    def test_symlink_file_is_rejected(self):
+        link = self.root / "linked.json"
+        link.symlink_to(self.sample)
+        with self.assertRaises(HTTPError) as caught:
+            self.get("/api/audit?root=0&path=linked.json&format=json",
+                     "test-token-that-is-at-least-24-chars")
+        self.assertEqual(caught.exception.code, 400)
+
 if __name__ == "__main__":
     unittest.main()
