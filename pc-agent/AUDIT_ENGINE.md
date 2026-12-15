@@ -124,7 +124,7 @@ Compare books totals with the filed GSTR-3B summary for the same tax period. Onl
 ```sh
 python audit_engine.py tally-export.xml --format tally-xml --output extracted-report.json
 ```
-The basic XML extractor currently reads voucher identity and ledger lines only. It does not infer tax values from every Tally XML dialect. GSTR-2B vs purchase-register reconciliation is available only through the normalized JSON structure above. GSTR-3B is checked at summary-total level only; late fees, interest, ITC eligibility and complete table-wise validation are not implemented yet. Bank reconciliation is available only through the strict normalized JSON schema above; narration-based or fuzzy matching is not performed.
+The basic XML extractor currently reads voucher identity, party GSTIN (when exported), and both common ledger-entry list tags. It does not infer taxable value or tax totals from ledger names. It does not infer tax values from every Tally XML dialect. GSTR-2B vs purchase-register reconciliation is available only through the normalized JSON structure above. GSTR-3B is checked at summary-total level only; late fees, interest, ITC eligibility and complete table-wise validation are not implemented yet. Bank reconciliation is available only through the strict normalized JSON schema above; narration-based or fuzzy matching is not performed.
 
 ## Important limitations
 This is an initial, testable audit-engine foundation—not a completed Android product. Validate with copies/sample exports before using business data. GSTIN format validation is not a live GST Portal check.
