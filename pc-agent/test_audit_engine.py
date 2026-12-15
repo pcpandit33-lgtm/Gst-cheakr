@@ -59,5 +59,14 @@ class AuditEngineTests(unittest.TestCase):
         self.assertEqual(report["finding_count"], 1)
         self.assertEqual(report["findings"][0]["rule_id"], "GSTR2B_VALUE_MISMATCH")
 
+    def test_bank_reconciliation_flags_statement_only_reference(self):
+        report = audit({"bank_reconciliation": {
+            "books": [],
+            "statement": [{"reference": "NEFT123", "amount": "5000", "direction": "credit",
+                           "date": "20261201", "description": "Customer receipt"}]
+        }})
+        self.assertEqual(report["finding_count"], 1)
+        self.assertEqual(report["findings"][0]["rule_id"], "BANK_STATEMENT_ONLY")
+
 if __name__ == "__main__":
     unittest.main()
