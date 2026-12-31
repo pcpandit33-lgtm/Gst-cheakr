@@ -7,6 +7,7 @@ on:
     paths:
       - 'tally-ai-app(2).zip'
       - '.github/workflows/android-apk.yml'
+      - 'mobile-overlay/**'
   workflow_dispatch:
 
 permissions:
@@ -46,6 +47,15 @@ jobs:
             exit 1
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Apply Pandit Ji mobile improvements
+        shell: bash
+        run: |
+          cp mobile-overlay/mobile-package.json "$PROJECT_DIR/package.json"
+          cp mobile-overlay/App.js "$PROJECT_DIR/App.js"
+          mkdir -p "$PROJECT_DIR/src/services" "$PROJECT_DIR/src/screens"
+          cp mobile-overlay/src/services/api.js "$PROJECT_DIR/src/services/api.js"
+          cp mobile-overlay/src/screens/ConnectionScreen.js "$PROJECT_DIR/src/screens/ConnectionScreen.js"
 
       - name: Create source review bundle
         working-directory: ${{ env.PROJECT_DIR }}
@@ -87,7 +97,8 @@ jobs:
               "orientation": "portrait",
               "android": {
                 "package": "com.panditji.tallyai",
-                "versionCode": 1
+                "versionCode": 1,
+                "usesCleartextTraffic": true
               }
             }
           }
