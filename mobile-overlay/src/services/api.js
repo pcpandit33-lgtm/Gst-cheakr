@@ -1,44 +1,43 @@
 import axios from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
-const STORAGE_KEY = "panditji.backendBaseUrl";
+const URL_KEY = "panditji.backendBaseUrl";
+const API_KEY_STORAGE = "panditji.backendApiKey";
 const DEFAULT_URL = "http://192.168.1.5:4000";
 let baseURL = DEFAULT_URL;
+let apiKey = "";
 let client = axios.create({ baseURL, timeout: 20000 });
-
 function normalizeUrl(value) {
   const clean = String(value || "").trim().replace(/\/+$/, "");
   if (!/^https?:\/\//i.test(clean)) throw new Error("URL http:// ya https:// se shuru hona chahiye.");
   return clean;
 }
-
+function rebuildClient() {
+  client = axios.create({ baseURL, timeout: 20000, headers: apiKey ? { "x-panditji-key": apiKey } : {} });
+}
 async function init() {
   try {
-    const saved = await AsyncStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      baseURL = normalizeUrl(saved);
-      client = axios.create({ baseURL, timeout: 20000 });
-    }
+    const [savedUrl, savedKey] = await Promise.all([AsyncStorage.getItem(URL_KEY), AsyncStorage.getItem(API_KEY_STORAGE)]);
+    if (savedUrl) baseURL = normalizeUrl(savedUrl);
+    apiKey = savedKey || "";
+    rebuildClient();
   } catch (_) {}
   return baseURL;
 }
-
 async function setBaseUrl(value) {
   baseURL = normalizeUrl(value);
-  await AsyncStorage.setItem(STORAGE_KEY, baseURL);
-  client = axios.create({ baseURL, timeout: 20000 });
+  await AsyncStorage.setItem(URL_KEY, baseURL);
+  rebuildClient();
   return baseURL;
 }
-
-const request = async (method, path, config) => {
-  await init();
-  return client.request({ method, url: path, ...(config || {}) });
-};
-
+async function setApiKey(value) {
+  apiKey = String(value || "").trim();
+  await AsyncStorage.setItem(API_KEY_STORAGE, apiKey);
+  rebuildClient();
+  return apiKey;
+}
+const request = async (method, path, config) => { await init(); return client.request({ method, url: path, ...(config || {}) }); };
 export const api = {
-  init,
-  getBaseUrl: () => baseURL,
-  setBaseUrl,
+  init, getBaseUrl: () => baseURL, setBaseUrl, setApiKey, getApiKey: () => apiKey,
   health: () => request("get", "/api/health"),
   companies: () => request("get", "/api/companies"),
   dayBook: (company, from, to) => request("get", "/api/reports/day-book", { params: { company, from, to } }),
