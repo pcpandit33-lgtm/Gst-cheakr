@@ -32,7 +32,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract uploaded project and locate Expo app
+      - name: Extract project and locate Expo app
         shell: bash
         run: |
           mkdir -p source
@@ -41,11 +41,10 @@ jobs:
             if grep -Eq '"expo"[[:space:]]*:' "$f"; then dirname "$f"; break; fi
           done)"
           if [ -z "$PROJECT_DIR" ]; then
-            echo "No Expo app package.json found in ZIP. Listing package.json files:"
+            echo "No Expo app package.json found in ZIP."
             find source -type f -name package.json -not -path '*/node_modules/*' -print
             exit 1
           fi
-          echo "Expo project directory: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Configure Expo Android app
@@ -75,6 +74,21 @@ jobs:
         env:
           CI: '1'
         run: npx expo prebuild --platform android
+
+      - name: Fix missing Android splash color resource
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          mkdir -p android/app/src/main/res/values
+          if [ ! -f android/app/src/main/res/values/colors.xml ]; then
+            cat > android/app/src/main/res/values/colors.xml <<'EOF'
+          <resources>
+            <color name="splashscreen_background">#FFFFFF</color>
+          </resources>
+          EOF
+          elif ! grep -q 'name="splashscreen_background"' android/app/src/main/res/values/colors.xml; then
+            sed -i 's#</resources>#  <color name="splashscreen_background">#FFFFFF</color>\n</resources>#' android/app/src/main/res/values/colors.xml
+          fi
 
       - name: Build installable debug APK
         working-directory: ${{ env.PROJECT_DIR }}/android
