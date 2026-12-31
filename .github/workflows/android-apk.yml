@@ -79,16 +79,18 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
-          mkdir -p android/app/src/main/res/values
-          if [ ! -f android/app/src/main/res/values/colors.xml ]; then
-            cat > android/app/src/main/res/values/colors.xml <<'EOF'
-          <resources>
-            <color name="splashscreen_background">#FFFFFF</color>
-          </resources>
-          EOF
-          elif ! grep -q 'name="splashscreen_background"' android/app/src/main/res/values/colors.xml; then
-            sed -i 's#</resources>#  <color name="splashscreen_background">#FFFFFF</color>\n</resources>#' android/app/src/main/res/values/colors.xml
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/res/values/colors.xml")
+          p.parent.mkdir(parents=True, exist_ok=True)
+          if not p.exists():
+              p.write_text('<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n    <color name="splashscreen_background">#FFFFFF</color>\\n</resources>\\n')
+          else:
+              s = p.read_text()
+              if 'name="splashscreen_background"' not in s:
+                  s = s.replace("</resources>", '    <color name="splashscreen_background">#FFFFFF</color>\\n</resources>')
+                  p.write_text(s)
+          PY
 
       - name: Build installable debug APK
         working-directory: ${{ env.PROJECT_DIR }}/android
