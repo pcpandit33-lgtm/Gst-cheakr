@@ -47,6 +47,34 @@ jobs:
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Create source review bundle
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          root = Path('.')
+          allowed = {'.js', '.jsx', '.ts', '.tsx', '.json', '.md', '.xml', '.gradle', '.kts', '.properties', '.yml', '.yaml'}
+          excluded = {'node_modules', '.git', 'build', '.expo', '.gradle', 'dist'}
+          with ZipFile('/tmp/pandit-ji-source-review.zip', 'w', ZIP_DEFLATED) as z:
+              for p in root.rglob('*'):
+                  if not p.is_file() or p.suffix.lower() not in allowed:
+                      continue
+                  if any(part in excluded for part in p.parts):
+                      continue
+                  if p.name.startswith('.env') or 'secret' in p.name.lower() or 'credential' in p.name.lower():
+                      continue
+                  z.write(p, p.as_posix())
+          PY
+
+      - name: Upload source review bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: pandit-ji-source-review
+          path: /tmp/pandit-ji-source-review.zip
+          retention-days: 3
+
       - name: Configure Expo Android app
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
