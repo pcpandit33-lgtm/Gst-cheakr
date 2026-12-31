@@ -60,7 +60,6 @@ jobs:
           cp mobile-overlay/mobile-package.json "$PROJECT_DIR/package.json"
           cp mobile-overlay/App.js "$PROJECT_DIR/App.js"
           mkdir -p "$PROJECT_DIR/assets"
-          cp mobile-overlay/assets/pandit-ji-icon.jpg "$PROJECT_DIR/assets/pandit-ji-icon.jpg"
           mkdir -p "$PROJECT_DIR/src/services" "$PROJECT_DIR/src/screens"
           cp mobile-overlay/src/services/api.js "$PROJECT_DIR/src/services/api.js"
           cp mobile-overlay/src/screens/ConnectionScreen.js "$PROJECT_DIR/src/screens/ConnectionScreen.js"
@@ -116,7 +115,6 @@ jobs:
               "slug": "pandit-ji",
               "version": "1.0.0",
               "orientation": "portrait",
-              "icon": "./assets/pandit-ji-icon.jpg",
               "android": {
                 "package": "com.panditji.tallyai",
                 "versionCode": 1,
