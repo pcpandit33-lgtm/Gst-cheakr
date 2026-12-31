@@ -7,8 +7,8 @@ let baseURL = DEFAULT_URL;
 let client = axios.create({ baseURL, timeout: 20000 });
 
 function normalizeUrl(value) {
-  const clean = String(value || "").trim().replace(/\\/+$/, "");
-  if (!/^https?:\\/\\//i.test(clean)) throw new Error("URL http:// ya https:// se shuru hona chahiye.");
+  const clean = String(value || "").trim().replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(clean)) throw new Error("URL http:// ya https:// se shuru hona chahiye.");
   return clean;
 }
 
