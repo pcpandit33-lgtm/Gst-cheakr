@@ -8,6 +8,7 @@ on:
       - 'tally-ai-app(2).zip'
       - '.github/workflows/android-apk.yml'
       - 'mobile-overlay/**'
+      - 'backend-overlay/**'
   workflow_dispatch:
 
 permissions:
@@ -56,6 +57,15 @@ jobs:
           mkdir -p "$PROJECT_DIR/src/services" "$PROJECT_DIR/src/screens"
           cp mobile-overlay/src/services/api.js "$PROJECT_DIR/src/services/api.js"
           cp mobile-overlay/src/screens/ConnectionScreen.js "$PROJECT_DIR/src/screens/ConnectionScreen.js"
+          cp mobile-overlay/src/screens/CompanyListScreen.js "$PROJECT_DIR/src/screens/CompanyListScreen.js"
+          BACKEND_DIR="$(dirname "$PROJECT_DIR")/backend"
+          if [ -d "$BACKEND_DIR/src/tally" ]; then
+            cp backend-overlay/src/tally/tallyClient.js "$BACKEND_DIR/src/tally/tallyClient.js"
+            cp backend-overlay/src/tally/xmlRequests.js "$BACKEND_DIR/src/tally/xmlRequests.js"
+          else
+            echo "Backend folder not found at $BACKEND_DIR"
+            exit 1
+          fi
 
       - name: Create source review bundle
         working-directory: ${{ env.PROJECT_DIR }}
