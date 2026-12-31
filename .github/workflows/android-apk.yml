@@ -9,6 +9,7 @@ on:
       - '.github/workflows/android-apk.yml'
       - 'mobile-overlay/**'
       - 'backend-overlay/**'
+      - 'docs-overlay/**'
   workflow_dispatch:
 
 permissions:
@@ -62,6 +63,10 @@ jobs:
           if [ -d "$BACKEND_DIR/src/tally" ]; then
             cp backend-overlay/src/tally/tallyClient.js "$BACKEND_DIR/src/tally/tallyClient.js"
             cp backend-overlay/src/tally/xmlRequests.js "$BACKEND_DIR/src/tally/xmlRequests.js"
+            cp backend-overlay/src/index.js "$BACKEND_DIR/src/index.js"
+            cp backend-overlay/.env.example "$BACKEND_DIR/.env.example"
+            DOCS_DIR="$(dirname "$PROJECT_DIR")/docs"
+            if [ -d "$DOCS_DIR" ]; then cp docs-overlay/SETUP.md "$DOCS_DIR/SETUP.md"; fi
           else
             echo "Backend folder not found at $BACKEND_DIR"
             exit 1
