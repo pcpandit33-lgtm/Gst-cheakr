@@ -12,6 +12,10 @@ on:
       - 'docs-overlay/**'
   workflow_dispatch:
 
+concurrency:
+  group: pandit-ji-android-build
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
