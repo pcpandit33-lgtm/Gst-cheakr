@@ -1,5 +1,6 @@
 import axios from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
 const URL_KEY = "panditji.backendBaseUrl";
 const API_KEY_STORAGE = "panditji.backendApiKey";
 const DEFAULT_URL = "http://192.168.1.5:4000";
@@ -16,7 +17,7 @@ function rebuildClient() {
 }
 async function init() {
   try {
-    const [savedUrl, savedKey] = await Promise.all([AsyncStorage.getItem(URL_KEY), AsyncStorage.getItem(API_KEY_STORAGE)]);
+    const [savedUrl, savedKey] = await Promise.all([AsyncStorage.getItem(URL_KEY), SecureStore.getItemAsync(API_KEY_STORAGE)]);
     if (savedUrl) baseURL = normalizeUrl(savedUrl);
     apiKey = savedKey || "";
     rebuildClient();
@@ -31,7 +32,8 @@ async function setBaseUrl(value) {
 }
 async function setApiKey(value) {
   apiKey = String(value || "").trim();
-  await AsyncStorage.setItem(API_KEY_STORAGE, apiKey);
+  if (apiKey) await SecureStore.setItemAsync(API_KEY_STORAGE, apiKey);
+  else await SecureStore.deleteItemAsync(API_KEY_STORAGE);
   rebuildClient();
   return apiKey;
 }
