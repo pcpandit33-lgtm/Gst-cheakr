@@ -39,6 +39,7 @@ const request = async (method, path, config) => { await init(); return client.re
 export const api = {
   init, getBaseUrl: () => baseURL, setBaseUrl, setApiKey, getApiKey: () => apiKey,
   health: () => request("get", "/api/health"),
+  authCheck: () => request("get", "/api/auth/check"),
   companies: () => request("get", "/api/companies"),
   dayBook: (company, from, to) => request("get", "/api/reports/day-book", { params: { company, from, to } }),
   stockSummary: (company, from, to) => request("get", "/api/reports/stock-summary", { params: { company, from, to } }),
