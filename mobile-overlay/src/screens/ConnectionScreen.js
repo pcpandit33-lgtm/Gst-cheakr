@@ -12,7 +12,7 @@ export default function ConnectionScreen() {
     try {
       const saved = await api.setBaseUrl(url);
       await api.setApiKey(key);
-      const { data } = await api.health();
+      const { data } = await api.authCheck();
       setStatus(data?.ok ? "Backend connected. Ab Companies tab me refresh karein." : "Server replied, health check failed");
       setUrl(saved);
     } catch (e) { setStatus("Connection failed: " + (e.response?.data?.error || e.message)); }
