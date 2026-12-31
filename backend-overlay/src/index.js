@@ -21,6 +21,7 @@ app.use("/api", (req, res, next) => {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ ok: false, error: "Access password galat hai." });
   next();
 });
+app.get("/api/auth/check", (req, res) => res.json({ ok: true, authenticated: true }));
 app.get("/api/companies", async (req, res, next) => { try { res.json(await tally.getCompanies()); } catch (e) { next(e); } });
 const report = fn => async (req, res, next) => { try { const { company, from, to } = req.query; res.json(await fn(company, from, to)); } catch (e) { next(e); } };
 app.get("/api/reports/day-book", report(tally.getDayBook));
