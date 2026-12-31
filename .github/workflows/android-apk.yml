@@ -32,15 +32,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract uploaded project
+      - name: Extract uploaded project and locate Expo app
+        shell: bash
         run: |
           mkdir -p source
           unzip -q 'tally-ai-app(2).zip' -d source
-          PROJECT_DIR="$(find source -type f -name package.json -not -path '*/node_modules/*' -printf '%h\n' | head -n 1)"
+          PROJECT_DIR="$(find source -type f -name package.json -not -path '*/node_modules/*' -print0 | while IFS= read -r -d '' f; do
+            if grep -Eq '"expo"[[:space:]]*:' "$f"; then dirname "$f"; break; fi
+          done)"
           if [ -z "$PROJECT_DIR" ]; then
-            echo "Could not find package.json in uploaded ZIP"
+            echo "No Expo app package.json found in ZIP. Listing package.json files:"
+            find source -type f -name package.json -not -path '*/node_modules/*' -print
             exit 1
           fi
+          echo "Expo project directory: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Configure Expo Android app
@@ -67,7 +72,9 @@ jobs:
 
       - name: Generate Android project
         working-directory: ${{ env.PROJECT_DIR }}
-        run: npx expo prebuild --platform android --non-interactive
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android
 
       - name: Build installable debug APK
         working-directory: ${{ env.PROJECT_DIR }}/android
